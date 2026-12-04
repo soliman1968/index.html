@@ -48,6 +48,10 @@
     .btn-secondary:hover { background: #273549; }
     .btn-easy { background: #065f46; }
     .btn-review { background: #78350f; }
+    .btn-edit { background: #1d4ed8; }
+    .btn-edit:hover { background: #1e40af; }
+    .btn-danger { background: #7f1d1d; }
+    .btn-danger:hover { background: #991b1b; }
     .controls-box {
       background: #121a33;
       border: 1px solid #243056;
@@ -120,6 +124,7 @@
       justify-content: center;
       align-items: center;
       text-align: center;
+      cursor: pointer;
     }
     .card-cat {
       font-size: 0.82rem;
@@ -163,6 +168,12 @@
     .status-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-manage-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
       gap: 8px;
       margin-bottom: 14px;
     }
@@ -233,6 +244,11 @@
       <button class="btn btn-easy" id="markEasyBtn">أعرفها</button>
     </div>
 
+    <div class="card-manage-grid">
+      <button class="btn btn-edit" id="openEditBtn">تعديل البطاقة</button>
+      <button class="btn btn-danger" id="deleteCardBtn">حذف البطاقة</button>
+    </div>
+
     <div class="nav-grid">
       <button class="btn btn-secondary" id="prevBtn">&lt; السابقة</button>
       <button class="btn btn-secondary" id="flipBtn">اقلب البطاقة</button>
@@ -246,14 +262,14 @@
     </div>
   </div>
 
-  <div class="modal-backdrop" id="addModal">
+  <div class="modal-backdrop" id="cardModal">
     <div class="modal">
-      <h2>إضافة كلمة أو جملة جديدة</h2>
+      <h2 id="modalTitle">إضافة كلمة أو جملة جديدة</h2>
       <label for="svInput">النص السويدي</label>
-      <input type="text" id="svInput" class="field-input" placeholder="مثال: Jag förstår inte" />
+      <input type="text" id="svInput" class="field-input" placeholder="مثال: Det är lugnt" />
 
       <label for="arInput">الترجمة العربية</label>
-      <input type="text" id="arInput" class="field-input" placeholder="مثال: أنا لا أفهم" />
+      <input type="text" id="arInput" class="field-input" placeholder="مثال: لا بأس / الوضع هادئ" />
 
       <label for="catSelect">التصنيف</label>
       <select id="catSelect" class="field-select">
@@ -273,12 +289,12 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "svenska_cards_no_phonetic_v1";
+    const STORAGE_KEY = "svenska_arabiska_flashcards_v1";
     const defaultCards = [
-      { id: 1, sv: "Hur är läget?", ar: "كيف الحال؟ / شلونك؟", cat: "تحيات وردود", note: "تعبير يومي شائع جداً", status: "review" },
-      { id: 2, sv: "Jag förstår inte.", ar: "أنا لا أفهم.", cat: "حياة يومية", note: "", status: "review" },
-      { id: 3, sv: "Kan du hjälpa mig?", ar: "هل يمكنك مساعدتي؟", cat: "حياة يومية", note: "", status: "review" },
-      { id: 4, sv: "Tack så mycket!", ar: "شكراً جزيلاً!", cat: "تحيات وردود", note: "", status: "easy" }
+      { id: 1, sv: "Hur är läget?", ar: "كيف الحال؟", cat: "تحيات وردود", note: "عبارة يومية شائعة", status: "review" },
+      { id: 2, sv: "Det är lugnt.", ar: "لا بأس / الوضع هادئ.", cat: "تحيات وردود", note: "تُستخدم للطمأنة أو الرد", status: "review" },
+      { id: 3, sv: "Kan du hjälpa mig?", ar: "هل يمكنك مساعدتي؟", cat: "حياة يومية", note: "سؤال مهذب ومفيد", status: "review" },
+      { id: 4, sv: "Jag förstår inte.", ar: "أنا لا أفهم.", cat: "كلمات وعبارات", note: "تُستخدم عند الحاجة للتوضيح", status: "review" }
     ];
 
     let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaultCards;
@@ -287,6 +303,7 @@
     let reviewOnly = false;
     let showBack = false;
     let currentIndex = 0;
+    let editingCardId = null;
 
     function saveCards() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
@@ -339,13 +356,20 @@
       const arBox = document.getElementById("arBox");
       const arText = document.getElementById("arText");
       const noteText = document.getElementById("noteText");
+      const openEditBtn = document.getElementById("openEditBtn");
+      const deleteCardBtn = document.getElementById("deleteCardBtn");
 
       if (!list.length) {
         cardCat.textContent = "فارغ";
         svText.textContent = "لا توجد بطاقات مطابقة";
         arBox.style.display = "none";
+        openEditBtn.disabled = true;
+        deleteCardBtn.disabled = true;
         return;
       }
+
+      openEditBtn.disabled = false;
+      deleteCardBtn.disabled = false;
 
       const item = list[currentIndex];
       cardCat.textContent = item.cat + (item.status === "easy" ? " • أعرفها" : " • للمراجعة");
@@ -353,6 +377,17 @@
       arText.textContent = item.ar;
       noteText.textContent = item.note ? "ملاحظة: " + item.note : "";
       arBox.style.display = showBack ? "block" : "none";
+    }
+
+    function ensureCategoryOption(cat) {
+      const select = document.getElementById("catSelect");
+      const exists = Array.from(select.options).some(opt => opt.value === cat);
+      if (!exists && cat) {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        select.appendChild(opt);
+      }
     }
 
     document.getElementById("flipBtn").onclick = () => { showBack = !showBack; render(); };
@@ -413,9 +448,49 @@
       render();
     };
 
-    const modal = document.getElementById("addModal");
-    document.getElementById("openAddBtn").onclick = () => modal.classList.add("open");
-    document.getElementById("closeModalBtn").onclick = () => modal.classList.remove("open");
+    const modal = document.getElementById("cardModal");
+
+    document.getElementById("openAddBtn").onclick = () => {
+      editingCardId = null;
+      document.getElementById("modalTitle").textContent = "إضافة كلمة أو جملة جديدة";
+      document.getElementById("saveCardBtn").textContent = "حفظ البطاقة";
+      document.getElementById("svInput").value = "";
+      document.getElementById("arInput").value = "";
+      document.getElementById("catSelect").value = "تحيات وردود";
+      document.getElementById("noteInput").value = "";
+      modal.classList.add("open");
+    };
+
+    document.getElementById("openEditBtn").onclick = () => {
+      const list = getFilteredCards();
+      if (!list.length) return;
+      const currentItem = list[currentIndex];
+      editingCardId = currentItem.id;
+      ensureCategoryOption(currentItem.cat);
+      document.getElementById("modalTitle").textContent = "تعديل البطاقة";
+      document.getElementById("saveCardBtn").textContent = "حفظ التعديلات";
+      document.getElementById("svInput").value = currentItem.sv;
+      document.getElementById("arInput").value = currentItem.ar;
+      document.getElementById("catSelect").value = currentItem.cat;
+      document.getElementById("noteInput").value = currentItem.note || "";
+      modal.classList.add("open");
+    };
+
+    document.getElementById("deleteCardBtn").onclick = () => {
+      const list = getFilteredCards();
+      if (!list.length) return;
+      const currentItem = list[currentIndex];
+      if (!confirm("هل تريد حذف هذه البطاقة؟")) return;
+      cards = cards.filter(c => c.id !== currentItem.id);
+      if (currentIndex > 0) currentIndex--;
+      showBack = false;
+      render();
+    };
+
+    document.getElementById("closeModalBtn").onclick = () => {
+      editingCardId = null;
+      modal.classList.remove("open");
+    };
 
     document.getElementById("saveCardBtn").onclick = () => {
       const sv = document.getElementById("svInput").value.trim();
@@ -428,21 +503,31 @@
         return;
       }
 
-      cards.unshift({
-        id: Date.now(),
-        sv,
-        ar,
-        cat,
-        note,
-        status: "review"
-      });
+      if (editingCardId !== null) {
+        const target = cards.find(c => c.id === editingCardId);
+        if (target) {
+          target.sv = sv;
+          target.ar = ar;
+          target.cat = cat;
+          target.note = note;
+        }
+        editingCardId = null;
+      } else {
+        cards.unshift({
+          id: Date.now(),
+          sv,
+          ar,
+          cat,
+          note,
+          status: "review"
+        });
+        currentIndex = 0;
+      }
 
       document.getElementById("svInput").value = "";
       document.getElementById("arInput").value = "";
       document.getElementById("noteInput").value = "";
       modal.classList.remove("open");
-      currentIndex = 0;
-      showBack = false;
       render();
     };
 
